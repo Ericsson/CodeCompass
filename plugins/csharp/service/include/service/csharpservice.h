@@ -6,6 +6,7 @@
 #include <map>
 #include <unordered_set>
 #include <string>
+#include <mutex>
 
 #include <boost/filesystem.hpp>
 #include <boost/process.hpp>
@@ -101,6 +102,7 @@ public:
           language::AstNodeInfo& return_,
           const core::AstNodeId& astNodeId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getAstNodeInfo(return_, astNodeId_);
   }
 
@@ -109,6 +111,7 @@ public:
           const std::string& path_,
           const core::Position& fpos_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getAstNodeInfoByPosition(return_, path_, fpos_);
   }
 
@@ -116,6 +119,7 @@ public:
           core::FileRange& return_,
           const core::AstNodeId& astNodeId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getFileRange(return_, astNodeId_);
   }
 
@@ -123,6 +127,7 @@ public:
           std::map<std::string, std::string>& return_,
           const core::AstNodeId& astNodeId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getProperties(return_, astNodeId_);
   }
 
@@ -130,6 +135,7 @@ public:
           std::string& return_,
           const core::AstNodeId& astNodeId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getDocumentation(return_, astNodeId_);
   }
 
@@ -137,6 +143,7 @@ public:
           std::map<std::string, std::int32_t>& return_,
           const core::AstNodeId& astNodeId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getReferenceTypes(return_, astNodeId_);
   }
 
@@ -144,6 +151,7 @@ public:
           const core::AstNodeId& astNodeId_,
           const std::int32_t referenceId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     return _service -> getReferenceCount(astNodeId_, referenceId_);
   }
 
@@ -153,12 +161,14 @@ public:
           const std::int32_t referenceId_,
           const std::vector<std::string>& tags_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getReferences(return_, astNodeId_, referenceId_, tags_);
   }
 
   void getFileReferenceTypes(
           std::map<std::string, std::int32_t>& return_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getFileReferenceTypes(return_);
   }
 
@@ -166,6 +176,7 @@ public:
           const core::FileId& fileId_,
           const std::int32_t referenceId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     return _service -> getFileReferenceCount(fileId_, referenceId_);
   }
 
@@ -174,6 +185,7 @@ public:
           const core::FileId& fileId_,
           const std::int32_t referenceId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getFileReferences(return_, fileId_, referenceId_);
   }
 
@@ -181,6 +193,7 @@ public:
           std::map<std::string, std::int32_t>& return_,
           const core::AstNodeId& astNodeId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getDiagramTypes(return_, astNodeId_);
   }
 
@@ -189,6 +202,7 @@ public:
           const core::AstNodeId& astNodeId_,
           const std::int32_t diagramId_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getDiagram(return_, astNodeId_, diagramId_);
   }
 
@@ -197,6 +211,7 @@ public:
           const core::FileRange& range_,
           const std::vector<std::string>& content_) override
   {
+    std::lock_guard<std::mutex> lock(_serviceMutex);
     _service -> getSyntaxHighlight(return_, range_, content_);
   }
 
@@ -207,6 +222,9 @@ public:
 
 private:
     std::unique_ptr<CsharpServiceIf> _service;
+    // The Thrift client uses one socket, so the webserver threads must not
+    // call the C# service at the same time.
+    std::mutex _serviceMutex;
     static std::stringstream _thriftStream;
     static int _thriftServerPort;
 };

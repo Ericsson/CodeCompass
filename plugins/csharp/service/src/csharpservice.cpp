@@ -72,14 +72,14 @@ void CsharpServiceHandler::getAstNodeInfo(
   });
   if (!file)
   {
-    LOG(warning) << "[csharpservice] getAstNodeInfo: file not found for path: " << return_.range.file;
-    return_.range.file = ""; // File ID not found safely clear the file path instead of propagating string path
-    return;
+    core::InvalidId ex;
+    ex.__set_msg("Invalid C# AST node ID or source file");
+    ex.__set_nodeid(astNodeId_);
+    throw ex;
   }
   std::stringstream ss;
   ss << file->id;
   return_.range.file = ss.str();
-  //LOG(info) << "csharpQuery.getAstNodeInfo: file = " << return_.range.file;
 }
 
 void CsharpServiceHandler::getAstNodeInfoByPosition(
@@ -90,7 +90,19 @@ void CsharpServiceHandler::getAstNodeInfoByPosition(
     return _db->query_one<model::File>(
       FileQuery::id == std::stoull(fpos_.file));
   });
+  if (!file)
+  {
+    core::InvalidInput ex;
+    ex.__set_msg("Invalid file ID");
+    throw ex;
+  }
   _csharpQueryHandler.getAstNodeInfoByPosition(return_, file->path, fpos_.pos);
+
+  // The C# service returns the file path, but the clients expect a file ID.
+  if (return_.range.file == file->path)
+  {
+    return_.range.file = std::to_string(file->id);
+  }
 }
 
 void CsharpServiceHandler::getSourceText(
