@@ -70,10 +70,16 @@ void CsharpServiceHandler::getAstNodeInfo(
     return _db->query_one<model::File>(
       FileQuery::path == return_.range.file);
   });
+  if (!file)
+  {
+    core::InvalidId ex;
+    ex.__set_msg("Invalid C# AST node ID or source file");
+    ex.__set_nodeid(astNodeId_);
+    throw ex;
+  }
   std::stringstream ss;
-  ss << file;
+  ss << file->id;
   return_.range.file = ss.str();
-  //LOG(info) << "csharpQuery.getAstNodeInfo: file = " << return_.range.file;
 }
 
 void CsharpServiceHandler::getAstNodeInfoByPosition(
@@ -84,7 +90,19 @@ void CsharpServiceHandler::getAstNodeInfoByPosition(
     return _db->query_one<model::File>(
       FileQuery::id == std::stoull(fpos_.file));
   });
+  if (!file)
+  {
+    core::InvalidInput ex;
+    ex.__set_msg("Invalid file ID");
+    throw ex;
+  }
   _csharpQueryHandler.getAstNodeInfoByPosition(return_, file->path, fpos_.pos);
+
+  // The C# service returns the file path, but the clients expect a file ID.
+  if (return_.range.file == file->path)
+  {
+    return_.range.file = std::to_string(file->id);
+  }
 }
 
 void CsharpServiceHandler::getSourceText(
@@ -203,10 +221,14 @@ void CsharpServiceHandler::getReferences(
   for (AstNodeInfo nodeinfo : return_)
   {
     model::FilePtr file = _transaction([&, this](){
-    return _db->query_one<model::File>(
-    FileQuery::path == nodeinfo.range.file);
+      return _db->query_one<model::File>(
+        FileQuery::path == nodeinfo.range.file);
     });
-    
+    if (!file)
+    {
+      LOG(warning) << "[csharpservice] getReferences: file not found for path: " << nodeinfo.range.file;
+      continue;
+    }
     std::stringstream ss;
     ss << file->id;
     nodeinfo.range.file = ss.str();
@@ -254,6 +276,11 @@ std::int32_t CsharpServiceHandler::getFileReferenceCount(
     return _db->query_one<model::File>(
       FileQuery::id == std::stoull(fileId_));
   });
+  if (!file)
+  {
+    LOG(warning) << "[csharpservice] getFileReferenceCount: file not found for id: " << fileId_;
+    return 0;
+  }
   return _csharpQueryHandler.getFileReferenceCount(file->path, referenceId_);
 }
 
@@ -267,6 +294,11 @@ void CsharpServiceHandler::getFileReferences(
     return _db->query_one<model::File>(
       FileQuery::id == std::stoull(fileId_));
   });
+  if (!file)
+  {
+    LOG(warning) << "[csharpservice] getFileReferences: file not found for id: " << fileId_;
+    return;
+  }
   _csharpQueryHandler.getFileReferences(return_, file->path, referenceId_);
 }
 

@@ -289,7 +289,7 @@ public class CSharpQueryHandler : CsharpService.IAsync
         CancellationToken cancellationToken = default(CancellationToken))
     {
         System.Console.WriteLine("[CSharpService] getAstNodeInfoAsync");
-        return await Task.FromResult(new language.AstNodeInfo());
+        return await Task.FromResult(createAstNodeInfo(queryCsharpAstNode(astNodeId)));
     }
 
     public async Task<language.AstNodeInfo> getAstNodeInfoByPosition(string path_, 
@@ -325,7 +325,11 @@ public class CSharpQueryHandler : CsharpService.IAsync
         CancellationToken cancellationToken = default(CancellationToken))
     {
         Dictionary<string, string> ret = new Dictionary<string, string>();
-        CsharpAstNode node = queryCsharpAstNode(astNodeIds);    
+        CsharpAstNode node = queryCsharpAstNode(astNodeIds);
+        if (node.Id == 0)
+        {
+            return await Task.FromResult(ret);
+        }
         ret.Add("AstNode Type", node.RawKind.ToString());    
         ret.Add("Accessibility", node.Accessibility.ToString());    
         switch(node.AstSymbolType){
@@ -430,6 +434,10 @@ public class CSharpQueryHandler : CsharpService.IAsync
     {
         var node = queryCsharpAstNode(astNodeId);
         Dictionary<string, int> ret = new Dictionary<string, int>();
+        if (node.Id == 0)
+        {
+            return await Task.FromResult(ret);
+        }
         ret.Add("Definition", (int)ReferenceType.DEFINITION);
         ret.Add("Declaration", (int)ReferenceType.DECLARATION);
         ret.Add("Usage", (int)ReferenceType.USAGE);
